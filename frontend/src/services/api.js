@@ -1,0 +1,249 @@
+const getBaseURL = () => {
+  return "https://rag-document-production-8e4f.up.railway.app";
+};
+
+export const API_BASE_URL = getBaseURL();
+
+export const getDocuments = async () => {
+  const response = await fetch(
+    `${API_BASE_URL}/api/documents`
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Failed to fetch documents"
+    );
+  }
+
+  return data;
+};
+
+export const uploadDocument = async (file) => {
+  try {
+    // Convert local PDF URI into Blob
+    const fileResponse = await fetch(file.uri);
+
+    if (!fileResponse.ok) {
+      throw new Error("Unable to read selected PDF");
+    }
+
+    const blob = await fileResponse.blob();
+
+    const formData = new FormData();
+
+    formData.append("file", blob, file.name || "document.pdf");
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/documents/upload`,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+        },
+        body: formData,
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Failed to upload document"
+      );
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Upload API failed:", error);
+    throw error;
+  }
+};
+
+export const deleteDocument = async (documentId) => {
+  const response = await fetch(
+    `${API_BASE_URL}/api/documents/${documentId}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Failed to delete document"
+    );
+  }
+
+  return data;
+};
+
+export const chatWithDocument = async ({
+  question,
+  conversationId = null,
+  documentId,
+  onToken,
+  onComplete,
+}) => {
+  const response = await fetch(
+    `${API_BASE_URL}/api/chat`,
+    {
+      method: "POST",
+      headers: {
+        Accept:
+          "application/x-ndjson",
+        "Content-Type":
+          "application/json",
+      },
+      body: JSON.stringify({
+        question,
+        conversationId,
+        documentId,
+      }),
+    }
+  );
+
+  if (!response.ok) {
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+
+    throw new Error(
+      data?.message ||
+        "Failed to generate answer"
+    );
+  }
+
+  if (!response.body) {
+    throw new Error(
+      "Streaming is not supported on this device."
+    );
+  }
+
+  const reader =
+    response.body.getReader();
+
+  const decoder =
+    new TextDecoder();
+
+  let buffer = "";
+
+  while (true) {
+    const { value, done } =
+      await reader.read();
+
+    if (done) {
+      break;
+    }
+
+    buffer += decoder.decode(
+      value,
+      { stream: true }
+    );
+
+    const lines =
+      buffer.split("\n");
+
+    buffer =
+      lines.pop() || "";
+
+    for (const line of lines) {
+      if (!line.trim()) {
+        continue;
+      }
+
+      let event;
+
+      try {
+        event = JSON.parse(line);
+      } catch {
+        continue;
+      }
+
+      if (
+        event.type === "token"
+      ) {
+        if (onToken) {
+          onToken(event.content);
+        }
+      }
+
+      if (
+        event.type === "done"
+      ) {
+        if (onComplete) {
+          onComplete(event);
+        }
+      }
+
+      if (
+        event.type === "error"
+      ) {
+        throw new Error(
+          event.message ||
+            "Failed to generate answer"
+        );
+      }
+    }
+  }
+};
+export const getConversations = async () => {
+  const response = await fetch(
+    `${API_BASE_URL}/api/chat/conversations`
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Failed to fetch conversations"
+    );
+  }
+
+  return data;
+};
+
+export const getConversationById = async (
+  conversationId
+) => {
+  const response = await fetch(
+    `${API_BASE_URL}/api/chat/conversations/${conversationId}`
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Failed to fetch conversation"
+    );
+  }
+
+  return data;
+};
+
+export const deleteConversation = async (
+  conversationId
+) => {
+  const response = await fetch(
+    `${API_BASE_URL}/api/chat/conversations/${conversationId}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Failed to delete conversation"
+    );
+  }
+
+  return data;
+};
