@@ -12,6 +12,7 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@clerk/express": "^2.1.67",
     "@huggingface/transformers": "^4.2.0",
     "@napi-rs/canvas": "^0.1.100",
     "dotenv": "^17.4.2",

@@ -2,11 +2,14 @@ import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import Document from "../models/Document.js";
 import generateRAGAnswer from "../services/ragService.js";
+import { getAuth } from "@clerk/express";
 
 
 // CHAT WITH DOCUMENTS
 const chatWithDocuments = async (req, res) => {
   try {
+    const { userId } = getAuth(req);
+
     const {
       question,
       conversationId,
@@ -34,7 +37,10 @@ const chatWithDocuments = async (req, res) => {
 
     if (documentId) {
       const document =
-        await Document.findById(documentId);
+        await Document.findOne({
+          _id: documentId,
+          clerkUserId: userId,
+        });
 
       if (!document) {
         return res.status(404).json({
@@ -48,9 +54,10 @@ const chatWithDocuments = async (req, res) => {
 
     if (conversationId) {
       conversation =
-        await Conversation.findById(
-          conversationId
-        );
+        await Conversation.findOne({
+          _id: conversationId,
+          clerkUserId: userId,
+        });
 
       if (!conversation) {
         return res.status(404).json({
@@ -74,6 +81,7 @@ const chatWithDocuments = async (req, res) => {
     } else {
       conversation =
         await Conversation.create({
+          clerkUserId: userId,
           title: question.slice(0, 50),
           documentId: documentId || null,
           messages: [],
@@ -216,7 +224,9 @@ const chatWithDocuments = async (req, res) => {
 // GET ALL CONVERSATIONS
 const getConversations = async (req, res) => {
   try {
-    const conversations = await Conversation.find()
+    const { userId } = getAuth(req);
+
+    const conversations = await Conversation.find({ clerkUserId: userId })
       .sort({ updatedAt: -1 })
       .populate(
         "documentId",
@@ -247,9 +257,13 @@ const getConversations = async (req, res) => {
 const getConversationById = async (req, res) => {
   try {
     const { id } = req.params;
+    const { userId } = getAuth(req);
 
     const conversation =
-      await Conversation.findById(id).select("-__v");
+      await Conversation.findOne({
+        _id: id,
+        clerkUserId: userId,
+      }).select("-__v");
 
     if (!conversation) {
       return res.status(404).json({
@@ -281,9 +295,13 @@ const getConversationById = async (req, res) => {
 const deleteConversation = async (req, res) => {
   try {
     const { id } = req.params;
+    const { userId } = getAuth(req);
 
     const conversation =
-      await Conversation.findByIdAndDelete(id);
+      await Conversation.findOneAndDelete({
+        _id: id,
+        clerkUserId: userId,
+      });
 
     if (!conversation) {
       return res.status(404).json({

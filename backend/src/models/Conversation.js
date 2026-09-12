@@ -19,6 +19,11 @@ const messageSchema = new mongoose.Schema(
 
 const conversationSchema = new mongoose.Schema(
   {
+    clerkUserId: {
+      type: String,
+      required: true,
+    },
+
     title: {
       type: String,
       default: "New Conversation",

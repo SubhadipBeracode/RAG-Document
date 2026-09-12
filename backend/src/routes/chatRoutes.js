@@ -6,8 +6,11 @@ import {
   getConversationById,
   deleteConversation,
 } from "../controller/chatController.js";
+import { requireUser } from "../middleware/clerkAuth.js";
 
 const router = express.Router();
+
+router.use(requireUser);
 
 // Chat with documents
 router.post("/", chatWithDocuments);

@@ -4,6 +4,7 @@ import extractPdfText from "../utils/pdfParser.js";
 import { chunkPages } from "../utils/chunker.js";
 import generateEmbedding from "../utils/embedding.js";
 import Conversation from "../models/Conversation.js"
+import { getAuth } from "@clerk/express";
 
 const uploadDocument = async (req, res) => {
   let document = null;
@@ -16,10 +17,12 @@ const uploadDocument = async (req, res) => {
       });
     }
 
+    const { userId } = getAuth(req);
     const { path: filePath, originalname } = req.file;
 
     // 1. Create document record first
     document = await Document.create({
+      clerkUserId: userId,
       filename: req.file.filename,
       originalName: originalname,
       totalPages: 0,
@@ -104,7 +107,9 @@ const uploadDocument = async (req, res) => {
 };
 const getDocuments = async (req, res) => {
   try {
-    const documents = await Document.find()
+    const { userId } = getAuth(req);
+
+    const documents = await Document.find({ clerkUserId: userId })
       .sort({ createdAt: -1 })
       .select("-__v");
 
@@ -125,8 +130,12 @@ const getDocuments = async (req, res) => {
 const getDocumentById = async (req, res) => {
   try {
     const { id } = req.params;
+    const { userId } = getAuth(req);
 
-    const document = await Document.findById(id).select("-__v");
+    const document = await Document.findOne({
+      _id: id,
+      clerkUserId: userId,
+    }).select("-__v");
 
     if (!document) {
       return res.status(404).json({
@@ -157,8 +166,12 @@ const getDocumentById = async (req, res) => {
 const deleteDocument = async (req, res) => {
   try {
     const { id } = req.params;
+    const { userId } = getAuth(req);
 
-    const document = await Document.findById(id);
+    const document = await Document.findOne({
+      _id: id,
+      clerkUserId: userId,
+    });
 
     if (!document) {
       return res.status(404).json({

@@ -2,6 +2,11 @@ import mongoose from "mongoose"
 const Schema = new mongoose.Schema(
 
     {
+        clerkUserId: {
+            type: String,
+            required: true,
+        },
+
         filename: {
             type: String,
             required: true,
