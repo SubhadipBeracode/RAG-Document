@@ -29,12 +29,12 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 
-import { useTheme } from "../context/ThemeContext";
+import { useTheme } from "../../context/ThemeContext";
 
 import {
   chatWithDocument,
   getConversationById,
-} from "../services/api";
+} from "../../services/api";
 
 export default function ChatScreen() {
   const { colors } = useTheme();

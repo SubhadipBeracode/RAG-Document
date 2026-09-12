@@ -24,13 +24,13 @@ import {
 } from "lucide-react-native";
 
 import { router, useFocusEffect } from "expo-router";
-import CustomAlert from "../components/CustomAlert";
-import { useTheme } from "../context/ThemeContext";
+import CustomAlert from "../../components/CustomAlert";
+import { useTheme } from "../../context/ThemeContext";
 
 import {
   getConversations,
   deleteConversation,
-} from "../services/api";
+} from "../../services/api";
 
 export default function ChatsScreen() {
   const { colors } = useTheme();
@@ -248,7 +248,7 @@ export default function ChatsScreen() {
       <View style={styles.emptyState}>
         <View style={styles.iconContainer}>
           <Image
-            source={require("../../assets/chat.png")}
+            source={require("../../../assets/chat.png")}
             style={styles.image}
             resizeMode="contain"
           />

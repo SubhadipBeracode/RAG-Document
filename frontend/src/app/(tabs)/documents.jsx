@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
-import CustomAlert from "../components/CustomAlert";
+import CustomAlert from "../../components/CustomAlert";
 
 import {
   FileText,
@@ -26,13 +26,13 @@ import {
   RefreshCw,
 } from "lucide-react-native";
 
-import { useTheme } from "../context/ThemeContext";
+import { useTheme } from "../../context/ThemeContext";
 
 import {
   getDocuments,
   uploadDocument,
   deleteDocument,
-} from "../services/api";
+} from "../../services/api";
 
 export default function DocumentsScreen() {
   const { colors } = useTheme();
@@ -327,7 +327,7 @@ export default function DocumentsScreen() {
       <View style={styles.emptyState}>
         <View style={styles.iconContainer}>
           <Image
-            source={require("../../assets/document.png")}
+            source={require("../../../assets/document.png")}
             style={styles.image}
             resizeMode="contain"
           />

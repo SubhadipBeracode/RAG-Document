@@ -11,9 +11,12 @@ import {
   Moon,
   Sun,
   ChevronRight,
+  LogOut,
 } from "lucide-react-native";
 
-import { useTheme } from "../context/ThemeContext";
+import { useClerk } from "@clerk/clerk-expo";
+
+import { useTheme } from "../../context/ThemeContext";
 
 export default function SettingsScreen() {
   const {
@@ -21,6 +24,8 @@ export default function SettingsScreen() {
     isDark,
     toggleTheme,
   } = useTheme();
+
+  const { signOut } = useClerk();
 
   const styles = createStyles(colors);
 
@@ -73,6 +78,34 @@ export default function SettingsScreen() {
         <Text style={styles.settingSubtitle}>
           Tap to change
         </Text>
+      </Pressable>
+
+      <Text style={[styles.sectionTitle, { marginTop: 28 }]}>
+        Account
+      </Text>
+
+      <Pressable
+        style={styles.settingRow}
+        onPress={() => signOut()}
+      >
+        <View style={styles.leftContent}>
+          <View style={styles.iconContainer}>
+            <LogOut
+              size={20}
+              color={colors.danger}
+            />
+          </View>
+
+          <View>
+            <Text style={styles.settingTitle}>
+              Log Out
+            </Text>
+
+            <Text style={styles.settingSubtitle}>
+              Sign out of your account
+            </Text>
+          </View>
+        </View>
       </Pressable>
     </View>
   );

@@ -1,3 +1,18 @@
+// Holds a reference to Clerk's getToken function, set once from _layout.jsx
+let authTokenGetter = null;
+
+export const setAuthTokenGetter = (fn) => {
+  authTokenGetter = fn;
+};
+
+const getAuthHeaders = async () => {
+  if (!authTokenGetter) return {};
+
+  const token = await authTokenGetter();
+
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 const getBaseURL = () => {
   return "https://rag-document-production-8e4f.up.railway.app";
 };
@@ -5,8 +20,11 @@ const getBaseURL = () => {
 export const API_BASE_URL = getBaseURL();
 
 export const getDocuments = async () => {
+  const authHeaders = await getAuthHeaders();
+
   const response = await fetch(
-    `${API_BASE_URL}/api/documents`
+    `${API_BASE_URL}/api/documents`,
+    { headers: { ...authHeaders } }
   );
 
   const data = await response.json();
@@ -35,12 +53,15 @@ export const uploadDocument = async (file) => {
 
     formData.append("file", blob, file.name || "document.pdf");
 
+    const authHeaders = await getAuthHeaders();
+
     const response = await fetch(
       `${API_BASE_URL}/api/documents/upload`,
       {
         method: "POST",
         headers: {
           Accept: "application/json",
+          ...authHeaders,
         },
         body: formData,
       }
@@ -62,10 +83,13 @@ export const uploadDocument = async (file) => {
 };
 
 export const deleteDocument = async (documentId) => {
+  const authHeaders = await getAuthHeaders();
+
   const response = await fetch(
     `${API_BASE_URL}/api/documents/${documentId}`,
     {
       method: "DELETE",
+      headers: { ...authHeaders },
     }
   );
 
@@ -87,6 +111,8 @@ export const chatWithDocument = async ({
   onToken,
   onComplete,
 }) => {
+  const authHeaders = await getAuthHeaders();
+
   const response = await fetch(
     `${API_BASE_URL}/api/chat`,
     {
@@ -96,6 +122,7 @@ export const chatWithDocument = async ({
           "application/x-ndjson",
         "Content-Type":
           "application/json",
+        ...authHeaders,
       },
       body: JSON.stringify({
         question,
@@ -194,8 +221,11 @@ export const chatWithDocument = async ({
   }
 };
 export const getConversations = async () => {
+  const authHeaders = await getAuthHeaders();
+
   const response = await fetch(
-    `${API_BASE_URL}/api/chat/conversations`
+    `${API_BASE_URL}/api/chat/conversations`,
+    { headers: { ...authHeaders } }
   );
 
   const data = await response.json();
@@ -212,8 +242,11 @@ export const getConversations = async () => {
 export const getConversationById = async (
   conversationId
 ) => {
+  const authHeaders = await getAuthHeaders();
+
   const response = await fetch(
-    `${API_BASE_URL}/api/chat/conversations/${conversationId}`
+    `${API_BASE_URL}/api/chat/conversations/${conversationId}`,
+    { headers: { ...authHeaders } }
   );
 
   const data = await response.json();
@@ -230,10 +263,13 @@ export const getConversationById = async (
 export const deleteConversation = async (
   conversationId
 ) => {
+  const authHeaders = await getAuthHeaders();
+
   const response = await fetch(
     `${API_BASE_URL}/api/chat/conversations/${conversationId}`,
     {
       method: "DELETE",
+      headers: { ...authHeaders },
     }
   );
 

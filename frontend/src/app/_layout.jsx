@@ -1,55 +1,45 @@
 import React, { useEffect } from "react";
-import { Tabs } from "expo-router";
+import { Stack } from "expo-router";
 import * as NavigationBar from "expo-navigation-bar";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import * as SecureStore from "expo-secure-store";
+import { ClerkProvider, useAuth } from "@clerk/clerk-expo";
 
-import { ThemeProvider, useTheme } from "../context/ThemeContext";
-import AppTabBar from "../components/AppTabBar";
+import { ThemeProvider } from "../context/ThemeContext";
+import { setAuthTokenGetter } from "../services/api";
 
-function AppTabs() {
-  const { colors } = useTheme();
+// Tells Clerk how to store the session token securely on-device
+const tokenCache = {
+  getToken: (key) => SecureStore.getItemAsync(key),
+  saveToken: (key, value) => SecureStore.setItemAsync(key, value),
+};
 
-  return (
-    <Tabs
-      tabBar={(props) => <AppTabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: {
-          backgroundColor: colors.background,
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="documents"
-        options={{
-          title: "Documents",
-        }}
-      />
-       <Tabs.Screen
-        name="chat"
-        options={{
-          title: "Chat",
-        }}
-      />
+// Hands Clerk's getToken function to api.js so every request can attach it
+function AuthSync() {
+  const { getToken } = useAuth();
 
-      <Tabs.Screen
-        name="chats"
-        options={{
-          title: "Chats",
-        }}
-      />
+  useEffect(() => {
+    setAuthTokenGetter(getToken);
+  }, [getToken]);
 
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: "Settings",
-        }}
-      />
-    </Tabs>
-  );
+  return null;
 }
 
 export default function RootLayout() {
+  return (
+    <ClerkProvider
+      tokenCache={tokenCache}
+      publishableKey={process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY}
+    >
+      <ThemeProvider>
+        <AuthGate />
+      </ThemeProvider>
+    </ClerkProvider>
+  );
+}
+
+function AuthGate() {
+  const { isLoaded, isSignedIn } = useAuth();
+
   useEffect(() => {
     const setupNavigationBar = async () => {
       try {
@@ -63,11 +53,22 @@ export default function RootLayout() {
     setupNavigationBar();
   }, []);
 
+  if (!isLoaded) {
+    return null;
+  }
+
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <AppTabs />
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <>
+      {isSignedIn && <AuthSync />}
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={isSignedIn}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={!isSignedIn}>
+          <Stack.Screen name="sign-in" />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
 }
