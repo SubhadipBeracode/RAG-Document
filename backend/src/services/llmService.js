@@ -9,6 +9,7 @@ const generateAnswer = async (
   question,
   context,
   onToken,
+  signal = null,
 ) => {
   const stream =
     await client.chat.completions.create({
@@ -40,7 +41,7 @@ ${question}`,
       ],
 
       stream: true,
-    });
+    }, signal ? { signal } : undefined);
 
   let answer = "";
 

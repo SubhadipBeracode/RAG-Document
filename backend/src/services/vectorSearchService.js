@@ -1,17 +1,35 @@
 import mongoose from "mongoose";
 import Chunk from "../models/Chunk.js";
 
+/**
+ * Search chunks similar to the query embedding.
+ *
+ * `userId` is mandatory and enforced by joining each chunk to its
+ * parent Document and matching on the document's clerkUserId.
+ * Without this, a request with no documentId would search across
+ * every user's documents and leak their content as context/sources.
+ */
 const searchSimilarChunks = async (
   queryEmbedding,
   limit = 8,
   documentId = null,
+  userId = null,
 ) => {
+  if (!userId) {
+    throw new Error("userId is required for vector search");
+  }
+
+  // When searching across all of the user's documents we over-fetch,
+  // because the owner $match below runs after the vector stage and
+  // may discard other users' (or orphaned) chunks.
+  const fetchLimit = documentId ? limit : limit * 5;
+
   const vectorSearch = {
     index: "vector_index",
     path: "embedding",
     queryVector: queryEmbedding,
-    numCandidates: 100,
-    limit,
+    numCandidates: Math.max(100, fetchLimit),
+    limit: fetchLimit,
   };
 
   if (documentId) {
@@ -22,22 +40,13 @@ const searchSimilarChunks = async (
     };
   }
 
-  // console.log("\n========== VECTOR SEARCH ==========");
-  // console.log("Document ID:", documentId);
-  // console.log(
-  //   "Query embedding dimensions:",
-  //   queryEmbedding.length,
-  // );
-  // console.log(
-  //   "Filter:",
-  //   JSON.stringify(vectorSearch.filter),
-  // );
-
   const results = await Chunk.aggregate([
     {
       $vectorSearch: vectorSearch,
     },
 
+    // Materialize the similarity score first, while the
+    // vectorSearchScore meta field is directly available.
     {
       $project: {
         _id: 1,
@@ -67,6 +76,17 @@ const searchSimilarChunks = async (
       },
     },
 
+    // Ownership enforcement: keep only chunks whose parent document
+    // belongs to the requesting user. This also drops orphaned
+    // chunks whose document was deleted.
+    {
+      $match: {
+        "document.clerkUserId": userId,
+      },
+    },
+
+    { $limit: limit },
+
     {
       $project: {
         _id: 1,
@@ -79,27 +99,6 @@ const searchSimilarChunks = async (
       },
     },
   ]);
-
-  // console.log("Results found:", results.length);
-
-  // if (results.length > 0) {
-  //   console.log(
-  //     "Top result score:",
-  //     results[0].score,
-  //   );
-
-  //   console.log(
-  //     "Top result documentId:",
-  //     results[0].documentId,
-  //   );
-
-  //   console.log(
-  //     "Top result text:",
-  //     results[0].text?.slice(0, 150),
-  //   );
-  // }
-
-  // console.log("==================================\n");
 
   return results;
 };

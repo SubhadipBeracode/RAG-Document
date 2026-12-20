@@ -1,4 +1,4 @@
-import chunkText from "./chunker.js";
+import { chunkText } from "../src/utils/chunker.js";
 
 const text = `
 Artificial intelligence is transforming many industries.

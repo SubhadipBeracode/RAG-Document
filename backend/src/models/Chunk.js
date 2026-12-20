@@ -8,6 +8,15 @@ const chunkSchema = new mongoose.Schema(
       required: true,
     },
 
+    // Owner of the parent document. Set for all new uploads and used
+    // as an index/filter aid; ownership is always enforced via the
+    // parent Document in vector search, so legacy chunks without
+    // this field are still handled correctly.
+    clerkUserId: {
+      type: String,
+      default: null,
+    },
+
     text: {
       type: String,
       required: true,
@@ -32,6 +41,9 @@ const chunkSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+chunkSchema.index({ documentId: 1 });
+chunkSchema.index({ clerkUserId: 1, documentId: 1 });
 
 const Chunk = mongoose.model("Chunk", chunkSchema);
 

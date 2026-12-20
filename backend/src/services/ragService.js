@@ -2,21 +2,36 @@ import generateEmbedding from "../utils/embedding.js";
 import searchSimilarChunks from "./vectorSearchService.js";
 import generateAnswer from "./llmService.js";
 
+// Chunks scoring below this cosine similarity are treated as
+// irrelevant and never reach the LLM. Tune with VECTOR_MIN_SCORE.
+const MIN_VECTOR_SCORE =
+  Number(process.env.VECTOR_MIN_SCORE) || 0.25;
+
 const generateRAGAnswer = async (
   question,
   conversationHistory = [],
   documentId = null,
+  userId = null,
   onToken = null,
+  signal = null,
 ) => {
   const queryEmbedding =
     await generateEmbedding(question);
 
-  const relevantChunks =
+  const foundChunks =
     await searchSimilarChunks(
       queryEmbedding,
       8,
       documentId,
+      userId,
     );
+
+  const relevantChunks = foundChunks.filter(
+    (chunk) =>
+      chunk.score === undefined ||
+      chunk.score === null ||
+      chunk.score >= MIN_VECTOR_SCORE
+  );
 
   if (!relevantChunks.length) {
     return {
@@ -63,6 +78,7 @@ ${context}
     question,
     fullContext,
     onToken,
+    signal,
   );
 
   const sources = relevantChunks.map(

@@ -1,14 +1,118 @@
+import fs from "fs/promises";
+import path from "path";
+import mongoose from "mongoose";
+
 import Document from "../models/Document.js";
 import Chunk from "../models/Chunk.js";
 import extractPdfText from "../utils/pdfParser.js";
 import { chunkPages } from "../utils/chunker.js";
-import generateEmbedding from "../utils/embedding.js";
-import Conversation from "../models/Conversation.js"
+import { generateEmbeddings } from "../utils/embedding.js";
+import Conversation from "../models/Conversation.js";
+import { uploadsDir } from "../middleware/uploadPDF.js";
+import logger from "../utils/logger.js";
 import { getAuth } from "@clerk/express";
 
-const uploadDocument = async (req, res) => {
-  let document = null;
+const EMBEDDING_BATCH_SIZE = 16;
 
+const removeFileQuietly = async (filePath) => {
+  if (!filePath) return;
+  try {
+    await fs.unlink(filePath);
+  } catch {
+    // Already gone or never written — nothing to clean up.
+  }
+};
+
+const storedFilePath = (filename) =>
+  filename ? path.join(uploadsDir, path.basename(filename)) : null;
+
+// Extension/mimetype checks are spoofable; verify the "%PDF-" magic
+// bytes so a renamed non-PDF never reaches the parser.
+const hasPdfMagicBytes = async (filePath) => {
+  const handle = await fs.open(filePath, "r");
+  try {
+    const buffer = Buffer.alloc(5);
+    const { bytesRead } = await handle.read(buffer, 0, 5, 0);
+    return (
+      bytesRead === 5 && buffer.toString("utf8", 0, 5) === "%PDF-"
+    );
+  } finally {
+    await handle.close();
+  }
+};
+
+// Runs after the upload response has been sent. Errors are handled
+// here (marking the document failed) instead of failing the request.
+const processUploadedPdf = async (document, filePath) => {
+  try {
+    // 1. Extract text from PDF (with OCR fallback)
+    const pdfData = await extractPdfText(filePath);
+
+    // 2. Update total pages
+    document.totalPages = pdfData.totalPages;
+    await document.save();
+
+    // 3. Split extracted text into chunks
+    const chunks = chunkPages(pdfData.pages, 500, 100);
+
+    if (!chunks.length) {
+      throw new Error("No text could be extracted from the PDF");
+    }
+
+    // 4. Generate embeddings in batches, tagged with the owner
+    const chunkDocuments = [];
+
+    for (
+      let i = 0;
+      i < chunks.length;
+      i += EMBEDDING_BATCH_SIZE
+    ) {
+      const batch = chunks.slice(i, i + EMBEDDING_BATCH_SIZE);
+      const embeddings = await generateEmbeddings(
+        batch.map((chunk) => chunk.text)
+      );
+
+      batch.forEach((chunk, index) => {
+        chunkDocuments.push({
+          documentId: document._id,
+          clerkUserId: document.clerkUserId,
+          text: chunk.text,
+          pageNumber: chunk.pageNumber,
+          chunkIndex: chunk.chunkIndex,
+          embedding: embeddings[index],
+        });
+      });
+    }
+
+    // 5. Save chunks
+    await Chunk.insertMany(chunkDocuments);
+
+    // 6. Mark document as processed
+    document.status = "processed";
+    await document.save();
+
+    logger.info(
+      `Document ${document._id} processed: ${pdfData.totalPages} pages, ${chunks.length} chunks`
+    );
+  } catch (error) {
+    logger.error("Document processing failed:", error);
+
+    // Cleanup partial chunks and mark document as failed
+    try {
+      await Chunk.deleteMany({ documentId: document._id });
+      document.status = "failed";
+      await document.save();
+    } catch (cleanupError) {
+      logger.error("Failed to mark document as failed:", cleanupError);
+    }
+  } finally {
+    // The extracted text/embeddings are stored in MongoDB; the
+    // uploaded file itself is never served, so always remove it.
+    await removeFileQuietly(filePath);
+  }
+};
+
+const uploadDocument = async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -20,8 +124,18 @@ const uploadDocument = async (req, res) => {
     const { userId } = getAuth(req);
     const { path: filePath, originalname } = req.file;
 
-    // 1. Create document record first
-    document = await Document.create({
+    if (!(await hasPdfMagicBytes(filePath))) {
+      await removeFileQuietly(filePath);
+      return res.status(400).json({
+        success: false,
+        message: "File is not a valid PDF",
+      });
+    }
+
+    // Create document record first, then process in the background
+    // so a large PDF cannot hold the HTTP request open until it
+    // times out. Clients should poll GET /api/documents/:id.
+    const document = await Document.create({
       clerkUserId: userId,
       filename: req.file.filename,
       originalName: originalname,
@@ -29,49 +143,13 @@ const uploadDocument = async (req, res) => {
       status: "processing",
     });
 
-    // 2. Extract text from PDF
-    const pdfData = await extractPdfText(filePath);
+    processUploadedPdf(document, filePath).catch((error) => {
+      logger.error("Background PDF processing crashed:", error);
+    });
 
-    // 3. Update total pages
-    document.totalPages = pdfData.totalPages;
-    await document.save();
-
-    // 4. Split extracted text into chunks
-    const chunks = chunkPages(pdfData.pages, 500, 100);
-
-    if (!chunks.length) {
-      throw new Error(
-        "No text could be extracted from the PDF"
-      );
-    }
-
-    // 5. Generate embeddings
-    const chunkDocuments = [];
-
-    for (const chunk of chunks) {
-      const embedding = await generateEmbedding(chunk.text);
-
-      chunkDocuments.push({
-        documentId: document._id,
-        text: chunk.text,
-        pageNumber: chunk.pageNumber,
-        chunkIndex: chunk.chunkIndex,
-        embedding,
-      });
-    }
-
-    // 6. Save chunks
-    await Chunk.insertMany(chunkDocuments);
-
-    // 7. Mark document as processed
-    document.status = "processed";
-    await document.save();
-
-    return res.status(201).json({
+    return res.status(202).json({
       success: true,
-      message:
-        "PDF uploaded, processed and chunked successfully",
-
+      message: "PDF received and processing started",
       document: {
         id: document._id,
         filename: document.filename,
@@ -79,58 +157,75 @@ const uploadDocument = async (req, res) => {
         totalPages: document.totalPages,
         status: document.status,
       },
-
-      totalChunks: chunks.length,
-
-      textPreview: pdfData.text.slice(0, 500),
     });
   } catch (error) {
-    console.error("Document processing failed:", error);
+    logger.error("Document upload failed:", error);
 
-    // Cleanup partial chunks
-    if (document?._id) {
-      await Chunk.deleteMany({
-        documentId: document._id,
-      });
-
-      // Mark document as failed
-      document.status = "failed";
-      await document.save();
+    if (req.file?.path) {
+      await removeFileQuietly(req.file.path);
     }
 
     return res.status(500).json({
       success: false,
-      message: "Failed to process PDF",
-      error: error.message,
+      message: "Failed to upload PDF",
     });
   }
 };
+
+const parsePagination = (req) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(
+    200,
+    Math.max(1, Number(req.query.limit) || 100)
+  );
+  return { page, limit, skip: (page - 1) * limit };
+};
+
 const getDocuments = async (req, res) => {
   try {
     const { userId } = getAuth(req);
+    const { page, limit, skip } = parsePagination(req);
 
-    const documents = await Document.find({ clerkUserId: userId })
-      .sort({ createdAt: -1 })
-      .select("-__v");
+    const filter = { clerkUserId: userId };
+
+    const [documents, total] = await Promise.all([
+      Document.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .select("-__v"),
+      Document.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       success: true,
       documents,
+      meta: { page, limit, total },
     });
   } catch (error) {
-    console.error("Fetching documents failed:", error);
+    logger.error("Fetching documents failed:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to fetch documents",
-      error: error.message,
     });
   }
 };
+
+const invalidId = (res) =>
+  res.status(400).json({
+    success: false,
+    message: "Invalid document ID",
+  });
+
 const getDocumentById = async (req, res) => {
   try {
     const { id } = req.params;
     const { userId } = getAuth(req);
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return invalidId(res);
+    }
 
     const document = await Document.findOne({
       _id: id,
@@ -154,19 +249,23 @@ const getDocumentById = async (req, res) => {
       totalChunks,
     });
   } catch (error) {
-    console.error("Fetching document failed:", error);
+    logger.error("Fetching document failed:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to fetch document",
-      error: error.message,
     });
   }
 };
+
 const deleteDocument = async (req, res) => {
   try {
     const { id } = req.params;
     const { userId } = getAuth(req);
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return invalidId(res);
+    }
 
     const document = await Document.findOne({
       _id: id,
@@ -193,24 +292,25 @@ const deleteDocument = async (req, res) => {
     // Delete the document record
     await Document.findByIdAndDelete(document._id);
 
+    // Delete the stored upload too (older uploads were kept on disk
+    // until processing finished; this cleans up any leftovers).
+    await removeFileQuietly(storedFilePath(document.filename));
+
     return res.status(200).json({
       success: true,
       message:
         "Document, chunks, embeddings and related conversations deleted successfully",
     });
   } catch (error) {
-    console.error(
-      "Deleting document failed:",
-      error
-    );
+    logger.error("Deleting document failed:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to delete document",
-      error: error.message,
     });
   }
 };
+
 export {
   uploadDocument,
   getDocuments,

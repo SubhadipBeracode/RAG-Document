@@ -1,4 +1,4 @@
-import extractPdfText from "./pdfParser.js";
+import extractPdfText from "../src/utils/pdfParser.js";
 
 const filePath = "./uploads/1789074813153-sample-local-pdf.pdf";
 

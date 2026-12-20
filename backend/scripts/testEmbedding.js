@@ -1,4 +1,4 @@
-import generateEmbedding from "./embedding.js";
+import generateEmbedding from "../src/utils/embedding.js";
 
 const test = async () => {
   try {

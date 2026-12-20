@@ -1,7 +1,7 @@
 import "dotenv/config";
-import connectDB from "../config/db.js";
-import generateEmbedding from "./embedding.js";
-import searchSimilarChunks from "../services/vectorSearchService.js";
+import connectDB from "../src/config/db.js";
+import generateEmbedding from "../src/utils/embedding.js";
+import searchSimilarChunks from "../src/services/vectorSearchService.js";
 
 const test = async () => {
   try {
@@ -12,7 +12,14 @@ const test = async () => {
 
     const queryEmbedding = await generateEmbedding(question);
 
-    const results = await searchSimilarChunks(queryEmbedding, 5);
+    // Vector search is owner-scoped: pass the Clerk user id whose
+    // documents should be searched (TEST_CLERK_USER_ID in .env).
+    const results = await searchSimilarChunks(
+      queryEmbedding,
+      5,
+      null,
+      process.env.TEST_CLERK_USER_ID
+    );
 
     console.log("\nQuestion:");
     console.log(question);

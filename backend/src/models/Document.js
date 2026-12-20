@@ -32,5 +32,7 @@ const Schema = new mongoose.Schema(
     }
 
 );
+Schema.index({ clerkUserId: 1, createdAt: -1 });
+
 const document = mongoose.model("Document", Schema);
 export default document;
