@@ -14,7 +14,13 @@ const getAuthHeaders = async () => {
 };
 
 const getBaseURL = () => {
-  return "https://rag-document-production-8e4f.up.railway.app";
+  // Render (ya koi bhi deploy) ka backend URL yahan code me hardcode
+  // karne ki jagah frontend/.env se aata hai:
+  //   EXPO_PUBLIC_API_URL=https://your-service.onrender.com
+  // Naya Render URL mile toh sirf .env me wahi line badlo.
+  const envUrl = process.env.EXPO_PUBLIC_API_URL;
+  const url = envUrl || "https://rag-document-oaes.onrender.com";
+  return url.replace(/\/+$/, "");
 };
 
 export const API_BASE_URL = getBaseURL();

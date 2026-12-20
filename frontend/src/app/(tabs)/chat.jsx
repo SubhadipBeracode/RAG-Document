@@ -30,6 +30,7 @@ import {
 } from "expo-router";
 
 import { useTheme } from "../../context/ThemeContext";
+import AppButton from "../../components/ui/AppButton";
 
 import {
   chatWithDocument,
@@ -458,20 +459,18 @@ export default function ChatScreen() {
             asking questions about it.
           </Text>
 
-          <Pressable
-            style={styles.addPdfButton}
-            onPress={() => router.replace("/documents")}
-          >
-            <Plus
-              size={18}
-              color="#FFFFFF"
-              strokeWidth={2}
+          <View style={styles.addPdfWrap}>
+            <AppButton
+              label="Add PDF"
+              variant="filled"
+              onPress={() => router.replace("/documents")}
+              style={{
+                paddingVertical: 12,
+                paddingHorizontal: 22,
+                borderRadius: 23,
+              }}
             />
-
-            <Text style={styles.addPdfButtonText}>
-              Add PDF
-            </Text>
-          </Pressable>
+          </View>
         </View>
       );
     }
@@ -505,24 +504,38 @@ export default function ChatScreen() {
         <View style={styles.suggestionsContainer}>
           {suggestions.map(
             (suggestion, index) => (
-              <Pressable
+              <AppButton
                 key={index}
-                style={styles.suggestion}
+                fullWidth
+                label={suggestion}
+                variant="outlined"
                 onPress={() =>
                   handleSuggestion(suggestion)
                 }
                 disabled={loading}
-              >
-                <Text style={styles.suggestionText}>
-                  {suggestion}
-                </Text>
-              </Pressable>
+                style={{
+                  paddingVertical: 11,
+                  paddingHorizontal: 13,
+                  borderRadius: 12,
+                  borderColor: colors.border,
+                }}
+              />
             )
           )}
         </View>
       </View>
     );
   };
+
+  /*
+   * Bottom input is only useful when a document is selected.
+   * With no documentId there is nothing to ask about (the empty
+   * state says "Add a PDF to chat"), so hide it. A selected
+   * document with no messages yet still shows it — that is how
+   * the first question of a new conversation is typed.
+   * Also hide it while an existing conversation is loading.
+   */
+  const showInput = !!documentId && !loadingConversation;
 
   return (
     <KeyboardAvoidingView
@@ -656,6 +669,7 @@ export default function ChatScreen() {
         )}
 
       {/* Input */}
+      {showInput && (
       <View style={styles.inputWrapper}>
         <View style={styles.inputContainer}>
           <TextInput
@@ -700,6 +714,7 @@ export default function ChatScreen() {
           </Pressable>
         </View>
       </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -961,26 +976,6 @@ const createStyles = (colors) =>
       gap: 8,
     },
 
-    suggestion: {
-      paddingHorizontal: 13,
-      paddingVertical: 11,
-
-      borderRadius: 12,
-
-      backgroundColor:
-        colors.surface,
-
-      borderWidth: 1,
-      borderColor:
-        colors.border,
-    },
-
-    suggestionText: {
-      fontSize: 12,
-      lineHeight: 18,
-      color: colors.text,
-    },
-
     /*
      * Loading
      */
@@ -1129,20 +1124,7 @@ const createStyles = (colors) =>
       borderColor:
         colors.border,
     },
-    addPdfButton: {
-      flexDirection: "row",
+    addPdfWrap: {
       alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 20,
-      paddingVertical: 12,
-      borderRadius: 23,
-      backgroundColor: colors.border,
-      gap: 7,
-    },
-
-    addPdfButtonText: {
-      fontSize: 13,
-      fontWeight: "600",
-      color: "#FFFFFF",
     },
   });

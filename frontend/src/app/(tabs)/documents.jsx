@@ -18,6 +18,7 @@ import {
 import { router } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import CustomAlert from "../../components/CustomAlert";
+import AppButton from "../../components/ui/AppButton";
 
 import {
   FileText,
@@ -122,7 +123,7 @@ export default function DocumentsScreen() {
 
       await handleUpload(file);
     } catch (error) {
-      console.error(
+       console.error(
         "Document picker failed:",
         error
       );
@@ -342,20 +343,18 @@ export default function DocumentsScreen() {
           chatting with your documents.
         </Text>
 
-        <Pressable
-          style={styles.emptyUploadButton}
-          onPress={handlePickDocument}
-        >
-          <Plus
-            size={18}
-            color="#FFFFFF"
-            strokeWidth={2.2}
+        <View style={styles.emptyUploadWrap}>
+          <AppButton
+            label="Upload PDF"
+            variant="filled"
+            onPress={handlePickDocument}
+            style={{
+              paddingVertical: 12,
+              paddingHorizontal: 22,
+              borderRadius: 42,
+            }}
           />
-
-          <Text style={styles.emptyUploadText}>
-            Upload PDF
-          </Text>
-        </Pressable>
+        </View>
       </View>
     );
   };
@@ -700,25 +699,9 @@ const createStyles = (colors) =>
       maxWidth: 300,
     },
 
-    emptyUploadButton: {
-      height: 46,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 18,
-      borderRadius: 42,
-
-      backgroundColor: colors.border,
-
-      gap: 8,
-
+    emptyUploadWrap: {
       marginTop: 22,
-    },
-
-    emptyUploadText: {
-      fontSize: 14,
-      fontWeight: "600",
-      color: "#FFFFFF",
+      alignItems: "center",
     },
 
     centerState: {

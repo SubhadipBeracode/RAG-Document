@@ -4,13 +4,13 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   Modal,
   Animated,
   BackHandler,
 } from "react-native";
 
 import { useTheme } from "../context/ThemeContext";
+import AppButton from "./ui/AppButton";
 
 export default function CustomAlert({
   visible,
@@ -122,51 +122,42 @@ export default function CustomAlert({
 
           {isTwoButton ? (
             <View style={styles.buttonRow}>
-              <Pressable
-                style={[
-                  styles.button,
-                  styles.cancelButton,
-                ]}
-                onPress={onCancel}
-              >
-                <Text
-                  style={styles.cancelText}
-                >
-                  {cancelText}
-                </Text>
-              </Pressable>
+              <View style={styles.buttonHalf}>
+                <AppButton
+                  fullWidth
+                  label={cancelText}
+                  variant="outlined"
+                  onPress={onCancel}
+                  style={{ paddingVertical: 11, borderRadius: 12 }}
+                />
+              </View>
 
-              <Pressable
-                style={[
-                  styles.button,
-                  styles.confirmButton,
-                  destructive &&
-                    styles.destructiveButton,
-                ]}
-                onPress={onConfirm}
-              >
-                <Text
-                  style={[
-                    styles.confirmText,
-                    destructive &&
-                      styles.destructiveText,
-                  ]}
-                >
-                  {confirmText}
-                </Text>
-              </Pressable>
+              <View style={styles.buttonHalf}>
+                <AppButton
+                  fullWidth
+                  label={confirmText}
+                  variant="filled"
+                  onPress={onConfirm}
+                  style={{
+                    paddingVertical: 11,
+                    borderRadius: 12,
+                    ...(destructive
+                      ? { backgroundColor: colors.danger }
+                      : {}),
+                  }}
+                />
+              </View>
             </View>
           ) : (
-            <Pressable
-              style={styles.singleButton}
-              onPress={onButtonPress}
-            >
-              <Text
-                style={styles.singleButtonText}
-              >
-                {buttonText}
-              </Text>
-            </Pressable>
+            <View style={styles.singleButtonWrap}>
+              <AppButton
+                fullWidth
+                label={buttonText}
+                variant="filled"
+                onPress={onButtonPress}
+                style={{ paddingVertical: 12, borderRadius: 32 }}
+              />
+            </View>
           )}
         </Animated.View>
       </Animated.View>
@@ -212,19 +203,8 @@ const createStyles = (colors) =>
       textAlign: "center",
     },
 
-    singleButton: {
+    singleButtonWrap: {
       marginTop: 18,
-      height: 44,
-      borderRadius: 32,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.border,
-    },
-
-    singleButtonText: {
-      fontSize: 13,
-      fontWeight: "700",
-      color: "#FFFFFF",
     },
 
     buttonRow: {
@@ -233,41 +213,7 @@ const createStyles = (colors) =>
       marginTop: 18,
     },
 
-    button: {
+    buttonHalf: {
       flex: 1,
-      height: 44,
-      borderRadius: 12,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-
-    cancelButton: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-
-    confirmButton: {
-      backgroundColor: colors.primary,
-    },
-
-    destructiveButton: {
-      backgroundColor: colors.danger,
-    },
-
-    cancelText: {
-      fontSize: 13,
-      fontWeight: "600",
-      color: colors.text,
-    },
-
-    confirmText: {
-      fontSize: 13,
-      fontWeight: "700",
-      color: "#FFFFFF",
-    },
-
-    destructiveText: {
-      color: "#FFFFFF",
     },
   });

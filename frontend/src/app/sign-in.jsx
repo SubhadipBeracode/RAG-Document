@@ -2,18 +2,22 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
+  Image,
 } from "react-native";
+import { Host, Column, Button, Text as ExpoText, TextInput as ExpoTextInput } from "@expo/ui";
 import { useSignIn, useSignUp } from "@clerk/clerk-expo";
 import { useRouter } from "expo-router";
+import { FileText, Sparkles, ShieldCheck } from "lucide-react-native";
+
 import { useTheme } from "../context/ThemeContext";
+import AppButton from "../components/ui/AppButton";
 
 export default function SignInScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const router = useRouter();
 
   const { signIn, setActive: setActiveSignIn, isLoaded: signInLoaded } = useSignIn();
@@ -88,84 +92,236 @@ export default function SignInScreen() {
     }
   };
 
+  const switchMode = (signUpMode) => {
+    setIsSignUpMode(signUpMode);
+    setPendingCode(false);
+    setError("");
+  };
+
+  const inputStyle = {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    width: "100%",
+  };
+
+  const buttonStyle = {
+    width: "100%",
+    paddingVertical: 14,
+    borderRadius: 16,
+  };
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "padding"}
     >
-      <Text style={[styles.title, { color: colors.text }]}>
-        {isSignUpMode ? "Create Account" : "Welcome Back"}
-      </Text>
-
-      {!pendingCode ? (
-        <>
-          <TextInput
-            style={[styles.input, { borderColor: colors.border, color: colors.text }]}
-            placeholder="Email"
-            placeholderTextColor={colors.mutedText}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <Image
+            source={require("../../assets/app.png")}
+            style={styles.logo}
+            resizeMode="cover"
           />
 
-          <TextInput
-            style={[styles.input, { borderColor: colors.border, color: colors.text }]}
-            placeholder="Password"
-            placeholderTextColor={colors.mutedText}
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-          />
-
-          {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-
-          <TouchableOpacity
-            style={[styles.button, { backgroundColor: colors.userMessage }]}
-            onPress={isSignUpMode ? handleSignUp : handleSignIn}
-            disabled={loading}
-          >
-            <Text style={styles.buttonText}>
-              {loading ? "Please wait..." : isSignUpMode ? "Sign Up" : "Sign In"}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => setIsSignUpMode(!isSignUpMode)}>
-            <Text style={[styles.switchText, { color: colors.secondaryText }]}>
-              {isSignUpMode
-                ? "Already have an account? Sign in"
-                : "Don't have an account? Sign up"}
-            </Text>
-          </TouchableOpacity>
-        </>
-      ) : (
-        <>
-          <Text style={{ color: colors.secondaryText, marginBottom: 12 }}>
-            Enter the verification code sent to your email
+          <Text style={[styles.wordmark, { color: colors.text }]}>
+            DocMind
           </Text>
 
-          <TextInput
-            style={[styles.input, { borderColor: colors.border, color: colors.text }]}
-            placeholder="Verification code"
-            placeholderTextColor={colors.mutedText}
-            keyboardType="number-pad"
-            value={code}
-            onChangeText={setCode}
-          />
+          <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
+            {pendingCode
+              ? "Verify your email to finish signing up"
+              : isSignUpMode
+              ? "Create an account to chat with your PDFs"
+              : "Sign in to chat with your PDFs"}
+          </Text>
 
-          {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
+          {!pendingCode && (
+            <View
+              style={[
+                styles.modeSwitch,
+                { backgroundColor: colors.primaryLight },
+              ]}
+            >
+              <View style={styles.modeSwitchHalf}>
+                <AppButton
+                  fullWidth
+                  label="Sign In"
+                  variant={isSignUpMode ? "text" : "filled"}
+                  onPress={() => switchMode(false)}
+                  disabled={loading}
+                />
+              </View>
+              <View style={styles.modeSwitchHalf}>
+                <AppButton
+                  fullWidth
+                  label="Sign Up"
+                  variant={isSignUpMode ? "filled" : "text"}
+                  onPress={() => switchMode(true)}
+                  disabled={loading}
+                />
+              </View>
+            </View>
+          )}
 
-          <TouchableOpacity
-            style={[styles.button, { backgroundColor: colors.userMessage }]}
-            onPress={handleVerifyCode}
-            disabled={loading}
+          <Host
+            matchContents={{ vertical: true }}
+            colorScheme={isDark ? "dark" : "light"}
+            seedColor={colors.userMessage}
+            style={styles.formHost}
           >
-            <Text style={styles.buttonText}>
-              {loading ? "Verifying..." : "Verify"}
-            </Text>
-          </TouchableOpacity>
-        </>
-      )}
+            <Column spacing={12}>
+              {!pendingCode ? (
+                <>
+                  <ExpoText
+                    textStyle={{ color: colors.text, fontSize: 13, fontWeight: "600" }}
+                  >
+                    Email
+                  </ExpoText>
+                  <ExpoTextInput
+                    style={inputStyle}
+                    placeholder="you@example.com"
+                    placeholderTextColor={colors.mutedText}
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    keyboardType="email-address"
+                    defaultValue={email}
+                    onChangeText={setEmail}
+                    onSubmitEditing={isSignUpMode ? handleSignUp : handleSignIn}
+                  />
+
+                  <ExpoText
+                    textStyle={{ color: colors.text, fontSize: 13, fontWeight: "600" }}
+                  >
+                    Password
+                  </ExpoText>
+                  <ExpoTextInput
+                    style={inputStyle}
+                    placeholder="Enter your password"
+                    placeholderTextColor={colors.mutedText}
+                    secureTextEntry
+                    autoComplete="password"
+                    defaultValue={password}
+                    onChangeText={setPassword}
+                    onSubmitEditing={isSignUpMode ? handleSignUp : handleSignIn}
+                  />
+
+                  {!!error && (
+                    <ExpoText textStyle={{ color: colors.danger, fontSize: 13 }}>
+                      {error}
+                    </ExpoText>
+                  )}
+
+                  <Button
+                    label={
+                      loading
+                        ? "Please wait..."
+                        : isSignUpMode
+                        ? "Create account"
+                        : "Sign in"
+                    }
+                    variant="filled"
+                    onPress={isSignUpMode ? handleSignUp : handleSignIn}
+                    disabled={loading}
+                    style={buttonStyle}
+                  />
+
+                  <Button
+                    label={
+                      isSignUpMode
+                        ? "Already have an account? Sign in"
+                        : "Don't have an account? Sign up"
+                    }
+                    variant="text"
+                    onPress={() => switchMode(!isSignUpMode)}
+                    disabled={loading}
+                  />
+                </>
+              ) : (
+                <>
+                  <ExpoText
+                    textStyle={{ color: colors.secondaryText, fontSize: 14 }}
+                  >
+                    Enter the verification code sent to {email || "your email"}
+                  </ExpoText>
+
+                  <ExpoTextInput
+                    style={inputStyle}
+                    placeholder="Verification code"
+                    placeholderTextColor={colors.mutedText}
+                    keyboardType="number-pad"
+                    defaultValue={code}
+                    onChangeText={setCode}
+                    onSubmitEditing={handleVerifyCode}
+                  />
+
+                  {!!error && (
+                    <ExpoText textStyle={{ color: colors.danger, fontSize: 13 }}>
+                      {error}
+                    </ExpoText>
+                  )}
+
+                  <Button
+                    label={loading ? "Verifying..." : "Verify code"}
+                    variant="filled"
+                    onPress={handleVerifyCode}
+                    disabled={loading}
+                    style={buttonStyle}
+                  />
+
+                  <Button
+                    label="Back to sign up"
+                    variant="text"
+                    onPress={() => {
+                      setPendingCode(false);
+                      setError("");
+                    }}
+                    disabled={loading}
+                  />
+                </>
+              )}
+            </Column>
+          </Host>
+
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+          <View style={styles.features}>
+            <View style={styles.feature}>
+              <FileText size={15} color={colors.mutedText} />
+              <Text style={[styles.featureText, { color: colors.mutedText }]}>
+                Upload PDFs
+              </Text>
+            </View>
+            <View style={styles.feature}>
+              <Sparkles size={15} color={colors.mutedText} />
+              <Text style={[styles.featureText, { color: colors.mutedText }]}>
+                Source-aware answers
+              </Text>
+            </View>
+            <View style={styles.feature}>
+              <ShieldCheck size={15} color={colors.mutedText} />
+              <Text style={[styles.featureText, { color: colors.mutedText }]}>
+                Secure sign-in
+              </Text>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -173,37 +329,76 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 32,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: "700",
-    marginBottom: 24,
-    textAlign: "center",
-  },
-  input: {
+  card: {
+    width: "100%",
+    maxWidth: 420,
+    alignSelf: "center",
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderRadius: 28,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 22,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 6,
+  },
+  logo: {
+    width: 76,
+    height: 76,
+    borderRadius: 20,
+    alignSelf: "center",
     marginBottom: 14,
-    fontSize: 15,
   },
-  button: {
-    paddingVertical: 14,
-    borderRadius: 10,
-    alignItems: "center",
-    marginTop: 4,
-  },
-  buttonText: {
-    color: "#fff",
-    fontWeight: "600",
-    fontSize: 16,
-  },
-  switchText: {
+  wordmark: {
+    fontSize: 26,
+    fontWeight: "700",
+    letterSpacing: -0.5,
     textAlign: "center",
-    marginTop: 16,
-    fontSize: 13,
+  },
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
+    marginTop: 6,
+    marginBottom: 20,
+  },
+  modeSwitch: {
+    flexDirection: "row",
+    borderRadius: 999,
+    padding: 4,
+    marginBottom: 20,
+  },
+  modeSwitchHalf: {
+    flex: 1,
+  },
+  formHost: {
+    width: "100%",
+  },
+  divider: {
+    height: 1,
+    marginVertical: 18,
+  },
+  features: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  feature: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  featureText: {
+    fontSize: 12,
   },
 });

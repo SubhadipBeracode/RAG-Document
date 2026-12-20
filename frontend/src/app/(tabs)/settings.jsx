@@ -1,29 +1,17 @@
 import React from "react";
 
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-} from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 
-import {
-  Moon,
-  Sun,
-  ChevronRight,
-  LogOut,
-} from "lucide-react-native";
+import { Palette, LogOut } from "lucide-react-native";
 
 import { useClerk } from "@clerk/clerk-expo";
 
 import { useTheme } from "../../context/ThemeContext";
+import AppButton from "../../components/ui/AppButton";
+import ThemeModeRadio from "../../components/ui/ThemeModeRadio";
 
 export default function SettingsScreen() {
-  const {
-    colors,
-    isDark,
-    toggleTheme,
-  } = useTheme();
+  const { colors, isDark } = useTheme();
 
   const { signOut } = useClerk();
 
@@ -31,82 +19,52 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>
-        Settings
-      </Text>
+      <Text style={styles.title}>Settings</Text>
 
-      <Text style={styles.sectionTitle}>
-        Appearance
-      </Text>
+      <Text style={styles.sectionTitle}>Appearance</Text>
 
-      <Pressable
-        style={styles.settingRow}
-        onPress={toggleTheme}
-      >
-        <View style={styles.leftContent}>
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
           <View style={styles.iconContainer}>
-            {isDark ? (
-              <Moon
-                size={20}
-                color={colors.primary}
-              />
-            ) : (
-              <Sun
-                size={20}
-                color={colors.primary}
-              />
-            )}
+            <Palette size={20} color={colors.primary} />
           </View>
-
           <View>
-            <Text style={styles.settingTitle}>
-              Theme
-            </Text>
-
+            <Text style={styles.settingTitle}>Theme</Text>
             <Text style={styles.settingSubtitle}>
               {isDark ? "Dark mode" : "Light mode"}
             </Text>
-
           </View>
-
         </View>
 
-        {/* <ChevronRight
-          size={20}
-          color={colors.secondaryText}
-        /> */}
-        <Text style={styles.settingSubtitle}>
-          Tap to change
-        </Text>
-      </Pressable>
+        <ThemeModeRadio />
+      </View>
 
-      <Text style={[styles.sectionTitle, { marginTop: 28 }]}>
-        Account
-      </Text>
+      <Text style={[styles.sectionTitle, { marginTop: 28 }]}>Account</Text>
 
-      <Pressable
-        style={styles.settingRow}
+      <View style={styles.logoutRow}>
+        <View style={styles.iconContainerDanger}>
+          <LogOut size={20} color={colors.danger} />
+        </View>
+        <View style={styles.logoutText}>
+          <Text style={styles.settingTitle}>Log Out</Text>
+          <Text style={styles.settingSubtitle}>
+            Sign out of your account
+          </Text>
+        </View>
+      </View>
+
+      <AppButton
+        fullWidth
+        label="Log Out"
+        variant="outlined"
         onPress={() => signOut()}
-      >
-        <View style={styles.leftContent}>
-          <View style={styles.iconContainer}>
-            <LogOut
-              size={20}
-              color={colors.danger}
-            />
-          </View>
-
-          <View>
-            <Text style={styles.settingTitle}>
-              Log Out
-            </Text>
-
-            <Text style={styles.settingSubtitle}>
-              Sign out of your account
-            </Text>
-          </View>
-        </View>
-      </Pressable>
+        hostStyle={{ marginTop: 12 }}
+        style={{
+          paddingVertical: 12,
+          borderRadius: 14,
+          borderColor: colors.danger,
+        }}
+      />
     </View>
   );
 }
@@ -137,38 +95,53 @@ const createStyles = (colors) =>
       marginBottom: 10,
     },
 
-    settingRow: {
-      minHeight: 72,
-
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-
+    card: {
       paddingHorizontal: 14,
-
+      paddingVertical: 14,
       backgroundColor: colors.card,
-
       borderWidth: 1,
       borderColor: colors.border,
-
-      borderRadius:14,
+      borderRadius: 14,
     },
 
-    leftContent: {
+    cardHeader: {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
+      paddingBottom: 8,
+    },
+
+    logoutRow: {
+      minHeight: 72,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 14,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+    },
+
+    logoutText: {
+      flex: 1,
     },
 
     iconContainer: {
       width: 40,
       height: 40,
-
       alignItems: "center",
       justifyContent: "center",
-
       borderRadius: 11,
+      backgroundColor: colors.primaryLight,
+    },
 
+    iconContainerDanger: {
+      width: 40,
+      height: 40,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 11,
       backgroundColor: colors.primaryLight,
     },
 
