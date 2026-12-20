@@ -19,7 +19,7 @@ const getBaseURL = () => {
   //   EXPO_PUBLIC_API_URL=https://your-service.onrender.com
   // Naya Render URL mile toh sirf .env me wahi line badlo.
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
-  const url = envUrl || "https://rag-document-oaes.onrender.com";
+  const url = envUrl || "https://rag-document-s3ek.onrender.com";
   return url.replace(/\/+$/, "");
 };
 
